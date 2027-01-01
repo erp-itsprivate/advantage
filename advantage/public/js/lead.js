@@ -12,7 +12,33 @@ function init(frm) {
     // disable edit 
      
 }
+function open_phone_popup(number_list, frm) {
+    let dialog = new frappe.ui.Dialog({
+        title: __('Select a Phone Number'),
+        fields: [
+            {
+                label: __('Phone Number'),
+                fieldname: 'phone_number',
+                fieldtype: 'Select',
+                options: number_list, // Accepts the array directly: ['01012345678', '01123456789']
+                reqd: 1,
+                default: number_list[0] // Selects the first number by default
+            }
+        ],
+        primary_action_label: __('Call'),
+        primary_action: function(values) {
+            let selected = values.phone_number;
+            console.log(values);
+            console.log(frm);
+            dialog.hide();
 
+            // Do your action with the selected number
+          
+        }
+    });
+
+    dialog.show();
+}
 frappe.ui.form.on("Lead", {
     custom_make_opportunity_for_customer: async function (frm){
           let mobile_no =frm.doc.mobile_no;
@@ -60,7 +86,26 @@ frappe.ui.form.on("Lead", {
 		
 		
 	},
-
+make_call: async function (frm) {
+    
+	 frappe.call({
+            method: "advantage.override.lead.get_last_call",
+            args: {
+                lead: frm.doc.name,     // ID of current document
+              
+            },
+            callback: function(r) {
+                 if (r.message && r.message.length > 0) {
+                    
+                        open_phone_popup(r.message, frm);
+                    } else {
+                        frappe.msgprint(__('No phone numbers found.'));
+                    }
+            }
+        });
+		
+	},
+    
 	custom_make_opportunity: async function (frm) {
 		let existing_prospect = (
 			await frappe.db.get_value(
@@ -186,7 +231,13 @@ frappe.ui.form.on("Lead", {
     },
     refresh(frm) {
 		init(frm);
-          
+          frm.add_custom_button(
+    				__("Call"),
+    				function () {
+    					frm.trigger("make_call");
+    				}
+    				 
+    			);
         frm.remove_custom_button('Quotation','Create'); 
         
         frm.remove_custom_button('Customer','Create'); 

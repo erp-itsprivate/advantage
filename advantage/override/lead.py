@@ -47,7 +47,7 @@ class AdvantageLead(Lead):
                             """,values=values, as_dict=1)
             if len(data) >0 :
                 frappe.throw(_("Another Lead {0} with same mobile number").format(data[0].name ))
-
+    
     def on_update(self):
     #    for link in frappe.get_all('Dynamic Link', filters=[['link_doctype','=','Lead'],['link_name','=',self.name]],pluck='parent'):
     #         for contact in frappe.get_all('Contact Phone', filters=[['parent','=',link],["phone","=",self.mobile_no]],fields=['*']):
@@ -127,8 +127,34 @@ class AdvantageLead(Lead):
         
                 
                 
+@frappe.whitelist()
+def get_last_call(lead):
+    lead_doc=frappe.get_doc('Lead',lead)
+    numbers = [n for n in [lead_doc.mobile_no, getattr(lead_doc, "phone", None)] if n]
 
+    result = []
+    if numbers:
+        # `pluck=True` returns a flat Python list: ['0123456789', '0987654321']
+        result = frappe.db.sql(
+            """
+            SELECT call_from_number
+            FROM `tabPBX CDRs`
+            WHERE call_from_number IN %(numbers)s
 
+            UNION
+
+            SELECT call_to_number
+            FROM `tabPBX CDRs`
+            WHERE call_to_number IN %(numbers)s
+        """,
+            {"numbers": tuple(numbers)},
+            pluck=True,
+        )
+
+    # 2. If the array is empty, append self.mobile_no
+    if not result and lead_doc.mobile_no:
+        result.append(lead_doc.mobile_no)
+    return result
 @frappe.whitelist()
 def change_cdrs(source_lead,target_lead):
     frappe.db.sql("""
